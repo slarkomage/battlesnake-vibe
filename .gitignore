@@ -1,0 +1,8 @@
+bin/
+opp/
+tools/.w_*
+tools/*.out
+*.docx
+.DS_Store
+prod/
+tools/*.log
