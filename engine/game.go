@@ -1,4 +1,4 @@
-package main
+package engine
 
 // Core game model and a fast, allocation-free simulator of the official
 // Battlesnake rules (standard / royale / constrictor / wrapped).

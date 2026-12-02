@@ -6,3 +6,5 @@ tools/*.out
 .DS_Store
 prod/
 tools/*.log
+.vercel
+.vercel

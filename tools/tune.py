@@ -5,7 +5,7 @@ usage: tune.py MODE [iterations]"""
 import json, os, random, subprocess, sys, time, re, math, concurrent.futures as cf
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 CLI = f'{ROOT}/bin/battlesnake'; SNAKE = f'{ROOT}/bin/snake'
-WFILE = f'{ROOT}/snake/weights.json'
+WFILE = f'{ROOT}/engine/weights.json'
 MODE = sys.argv[1]; ITERS = int(sys.argv[2]) if len(sys.argv) > 2 else 1000
 BASEPORT = {'duel': 8100, 'standard': 8200, 'royale': 8300, 'constrictor': 8400}[MODE]
 CFG = {

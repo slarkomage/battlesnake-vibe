@@ -5,16 +5,16 @@
 
 ## Как устроена
 
-- **Симулятор** (`snake/game.go`): точная реализация официальных правил без аллокаций.
-  Сверен с официальным движком на записанных партиях (`snake/sim_test.go`).
-- **Поиск** (`snake/search.go`): ходы делаются одновременно, поиск paranoid alpha-beta
+- **Симулятор** (`engine/game.go`): точная реализация официальных правил без аллокаций.
+  Сверен с официальным движком на записанных партиях (`engine/sim_test.go`).
+- **Поиск** (`engine/search.go`): ходы делаются одновременно, поиск paranoid alpha-beta
   с итеративным углублением. На каждом ходу мы выбираем ход (max), а ближайшие соперники
   отвечают худшей для нас комбинацией ходов (min). Дальние соперники в режимах на 4 змейки
   ходят по жадной эвристике.
-- **Оценка** (`snake/eval.go`): территория Вороного с учётом того, что хвосты освобождают
+- **Оценка** (`engine/eval.go`): территория Вороного с учётом того, что хвосты освобождают
   клетки со временем, ловушки (территории меньше длины), преимущество в длине, путь до еды
   с учётом урона зон (Дейкстра), голод.
-- **Веса** (`snake/weights.json`): отдельные профили для duel / standard / royale /
+- **Веса** (`engine/weights.json`): отдельные профили для duel / standard / royale /
   constrictor, подобраны hill-climbing'ом (`tools/tune.py`). Кандидат играет против
   текущего лучшего на одинаковых сидах и принимается, только если побеждает чаще.
 - **Время**: по умолчанию 55% от таймаута игры. С `ADAPTIVE=1` бюджет считается из
@@ -26,8 +26,7 @@
 Нужен Go ≥ 1.23.
 
 ```bash
-cd snake
-go build -o snake .
+go build -o snake ./cmd/snake
 PORT=8000 ./snake            # сервер Battlesnake API v1 на http://localhost:8000
 ```
 
@@ -43,7 +42,7 @@ docker run -p 8000:8000 vibe-snake
 ```bash
 go install github.com/BattlesnakeOfficial/rules/cli/battlesnake@latest
 # дуэль змейки с самой собой
-PORT=8001 ./snake/snake & PORT=8002 ./snake/snake &
+PORT=8001 ./snake & PORT=8002 ./snake &
 battlesnake play -W 11 -H 11 -g standard -t 500 \
   -n A -u http://localhost:8001 -n B -u http://localhost:8002 --browser
 ```
@@ -60,10 +59,15 @@ battlesnake play -W 11 -H 11 -g standard -t 500 \
 | `QUIET=1` | не логировать ходы |
 | `WEIGHTS="Area=10,Trap=60"` | переопределить веса (для тюнинга) |
 
+## Хостинг (Vercel)
+
+`api/index.go` — serverless-функция Vercel (Go runtime), `vercel.json` направляет все пути в неё.
+Деплой: `vercel --prod`, переменные окружения `ADAPTIVE=1`, `NET_MS=60`.
+
 ## Тесты
 
 ```bash
-cd snake && go test ./...
+go test ./...
 # сверка симулятора с записанными играми CLI (флаг -o у battlesnake play):
-SIM_GAMES='/path/*.jsonl' go test -run Sim -v .
+SIM_GAMES='/path/*.jsonl' go test -run Sim -v ./engine
 ```

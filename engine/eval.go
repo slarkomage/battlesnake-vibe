@@ -1,4 +1,4 @@
-package main
+package engine
 
 // Static evaluation: tail-aware multi-source Voronoi territory + length + food.
 

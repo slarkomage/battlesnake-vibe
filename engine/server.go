@@ -1,4 +1,4 @@
-package main
+package engine
 
 import (
 	"encoding/json"
@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"os"
 	"strconv"
+	"strings"
+	"sync"
 	"time"
 )
 
@@ -109,33 +111,35 @@ func decide(req *GameRequest, start time.Time) (string, Result) {
 	return dirNames[res.Move], res
 }
 
-func main() {
-	envFloat("BUDGET_FRAC", &budgetFrac)
-	if v := os.Getenv("LATENCY_MS"); v != "" {
-		latencyMargin, _ = strconv.Atoi(v)
-	}
-	loadProfiles()
-	adaptive = os.Getenv("ADAPTIVE") != ""
-	if v := os.Getenv("NET_MS"); v != "" {
-		defaultNetMs, _ = strconv.Atoi(v)
-	}
-	if v := os.Getenv("SAFETY_MS"); v != "" {
-		safetyMs, _ = strconv.Atoi(v)
-	}
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8000"
-	}
-	quiet := os.Getenv("QUIET") != ""
-	http.HandleFunc("/", func(wr http.ResponseWriter, r *http.Request) {
-		wr.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(wr).Encode(map[string]string{
-			"apiversion": "1", "author": "vibe", "color": "#7b2ff7", "head": "evil", "tail": "bolt", "version": "1.0",
-		})
+var initOnce sync.Once
+
+// Init reads configuration from the environment. Safe to call many times.
+func Init() {
+	initOnce.Do(func() {
+		envFloat("BUDGET_FRAC", &budgetFrac)
+		if v := os.Getenv("LATENCY_MS"); v != "" {
+			latencyMargin, _ = strconv.Atoi(v)
+		}
+		loadProfiles()
+		adaptive = os.Getenv("ADAPTIVE") != ""
+		if v := os.Getenv("NET_MS"); v != "" {
+			defaultNetMs, _ = strconv.Atoi(v)
+		}
+		if v := os.Getenv("SAFETY_MS"); v != "" {
+			safetyMs, _ = strconv.Atoi(v)
+		}
+		quiet = os.Getenv("QUIET") != ""
 	})
-	http.HandleFunc("/start", func(wr http.ResponseWriter, r *http.Request) { wr.WriteHeader(200) })
-	http.HandleFunc("/end", func(wr http.ResponseWriter, r *http.Request) { wr.WriteHeader(200) })
-	http.HandleFunc("/move", func(wr http.ResponseWriter, r *http.Request) {
+}
+
+var quiet bool
+
+// Handler serves the whole Battlesnake API (/, /start, /move, /end).
+func Handler(wr http.ResponseWriter, r *http.Request) {
+	Init()
+	path := strings.TrimSuffix(r.URL.Path, "/")
+	switch {
+	case strings.HasSuffix(path, "/move"):
 		start := time.Now()
 		var req GameRequest
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
@@ -145,11 +149,19 @@ func main() {
 		mv, res := decide(&req, start)
 		recordCompute(req.Game.ID, req.Turn, time.Since(start))
 		if !quiet {
-			log.Printf("game=%s turn=%d move=%s depth=%d score=%.0f nodes=%d t=%v", req.Game.ID, req.Turn, mv, res.Depth, res.Score, res.Nodes, time.Since(start))
+			log.Printf("game=%s turn=%d move=%s depth=%d score=%.0f nodes=%d t=%v lat=%s", req.Game.ID, req.Turn, mv, res.Depth, res.Score, res.Nodes, time.Since(start), req.You.Latency)
 		}
 		wr.Header().Set("Content-Type", "application/json")
+		wr.Header().Set("X-Depth", strconv.Itoa(res.Depth))
+		wr.Header().Set("X-Nodes", strconv.FormatInt(res.Nodes, 10))
+		wr.Header().Set("X-Compute-Ms", strconv.FormatInt(time.Since(start).Milliseconds(), 10))
 		json.NewEncoder(wr).Encode(map[string]string{"move": mv})
-	})
-	log.Printf("listening on :%s", port)
-	log.Fatal(http.ListenAndServe(":"+port, nil))
+	case strings.HasSuffix(path, "/start"), strings.HasSuffix(path, "/end"):
+		wr.WriteHeader(200)
+	default:
+		wr.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(wr).Encode(map[string]string{
+			"apiversion": "1", "author": "slarkomage", "color": "#7b2ff7", "head": "evil", "tail": "bolt", "version": "1.1",
+		})
+	}
 }
